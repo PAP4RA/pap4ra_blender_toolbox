@@ -1,0 +1,12 @@
+schema_version = "1.0.0"
+
+id = "pap4ra_blender_toolbox"
+version = "0.1.0"
+name = "PAP4RA's Blender ToolBox"
+tagline = "Essential workflow utilities for Blender"
+maintainer = "PAP4RA"
+type = "add-on"
+blender_version_min = "5.2.0"
+license = [
+  "SPDX:GPL-3.0-or-later",
+]
