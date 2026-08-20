@@ -1,17 +1,13 @@
 // src-rust\src\main.rs
 
 mod debug;
+mod ipc;
 
-use tracing::info;
+use tracing::debug;
 
 fn main() {
-    // WorkerGuard をスコープ内で保持します（main関数の終了時までログの書き出し処理を保持するため）
     let _guard = debug::init_tracing();
 
-    info!("hoge");
-    let hoge = "fuga";
-    info!(?hoge);
-
-    // debug.rs の処理を実行します
-    // debug::run_debug();
+    debug!("---Rust IPC process started---");
+    ipc::start_listener();
 }

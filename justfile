@@ -16,4 +16,4 @@ build_and_run:
     cmd /c "copy /Y src-rust\target\debug\pbtd.exe src_python\bin\pbtd.exe"
 
     # Blender 5.2 を起動
-    wezterm cli spawn -- blender520 D:\Creation\07_DEV\Project\blender\pap4ra_blender_toolbox\dev\test_prj\debug.blend
+    wezterm cli spawn -- blender520 -w -p 1220 1000 900 600 D:\Creation\07_DEV\Project\blender\pap4ra_blender_toolbox\dev\test_prj\debug.blend

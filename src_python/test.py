@@ -1,6 +1,6 @@
 def register():
-    print("debug: test module registered")
+    print("Python Log: test module registered")
 
 
 def unregister():
-    print("debug: test module unregistered")
+    print("Python Log: test module unregistered")

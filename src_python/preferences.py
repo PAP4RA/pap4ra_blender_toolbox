@@ -35,7 +35,7 @@ class PBTDPreferences(bpy.types.AddonPreferences):
 
 
 def register():
-    print("debug: load prferences")
+    # print("debug: preferences module registered")
     bpy.utils.register_class(PBTDPreferences)
 
 
