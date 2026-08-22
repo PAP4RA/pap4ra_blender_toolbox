@@ -22,111 +22,137 @@ def trigger_operator_update(self, context):
 
 
 # -------------------------------------------------------------------
+# フォールバック用 UI Type 固定リスト（起動直後の API 未準備対策）
+# -------------------------------------------------------------------
+FALLBACK_UI_TYPES = [
+    ("VIEW_3D", "3D Viewport", "3D Viewport", "VIEW3D", 1),
+    ("IMAGE_EDITOR", "Image Editor", "Image Editor", "IMAGE_DATA", 2),
+    ("UV", "UV Editor", "UV Editor", "UV", 3),
+    ("CompositorNodeTree", "Compositor", "Compositor", "NODE_COMPOSITING", 4),
+    (
+        "TextureNodeTree",
+        "Texture Node Editor",
+        "Texture Node Editor",
+        "NODE_TEXTURE",
+        5,
+    ),
+    ("GeometryNodeTree", "Geometry Node Editor", "Geometry Node Editor", "NODETREE", 6),
+    ("ShaderNodeTree", "Shader Editor", "Shader Editor", "NODE_MATERIAL", 7),
+    ("SEQUENCE", "Video Sequencer", "Video Sequencer", "SEQUENCE", 8),
+    ("CLIP", "Movie Clip Editor", "Movie Clip Editor", "TRACKER", 9),
+    ("DOPESHEET_BOOKMARKS", "Dope Sheet", "Dope Sheet", "ACTION", 10),
+    ("GRAPH", "Graph Editor", "Graph Editor", "GRAPH", 11),
+    ("NLA", "Nonlinear Animation", "Nonlinear Animation", "NLA", 12),
+    ("TEXT_EDITOR", "Text Editor", "Text Editor", "TEXT", 13),
+    ("CONSOLE", "Python Console", "Python Console", "CONSOLE", 14),
+    ("INFO", "Info", "Info", "INFO", 15),
+    ("OUTLINER", "Outliner", "Outliner", "OUTLINER", 16),
+    ("PROPERTIES", "Properties", "Properties", "PROPERTIES", 17),
+    ("FILES", "File Browser", "File Browser", "FILEBROWSER", 18),
+    ("ASSETS", "Asset Browser", "Asset Browser", "ASSET_MANAGER", 19),
+    ("SPREADSHEET", "Spreadsheet", "Spreadsheet", "SPREADSHEET", 20),
+    ("PREFERENCES", "Preferences", "Preferences", "PREFERENCES", 21),
+]
+
+
+# -------------------------------------------------------------------
 # 動的 Enum コールバック関数
 # -------------------------------------------------------------------
 def get_view_type_items(self, context):
-    """Blenderに存在する全Space Type（ビュー）をAPIから動的取得"""
+    """Blenderに存在する全 ui_type（UI上のエリア名）をAPIから動的取得（失敗時はフォールバック）"""
     items = []
-    if not hasattr(bpy.types, "Space"):
-        return items
 
-    rna_prop = bpy.types.Space.bl_rna.properties.get("type")
-    if rna_prop:
-        for enum_item in rna_prop.enum_items:
-            # 汎用/内部用特殊スペースを除外してリスト化
-            if enum_item.identifier not in {"EMPTY", "STATUSBAR", "TOPBAR"}:
-                items.append(
-                    (
-                        enum_item.identifier,
-                        enum_item.name,
-                        enum_item.description,
-                        enum_item.icon,
-                        enum_item.value,
+    if hasattr(bpy.types, "Area"):
+        rna_prop = bpy.types.Area.bl_rna.properties.get("ui_type")
+        if rna_prop and rna_prop.enum_items:
+            for enum_item in rna_prop.enum_items:
+                if enum_item.identifier not in {"EMPTY", "STATUSBAR", "TOPBAR"}:
+                    items.append(
+                        (
+                            enum_item.identifier,
+                            enum_item.name,
+                            enum_item.description,
+                            enum_item.icon,
+                            enum_item.value,
+                        )
                     )
-                )
+
+    # APIから取得できなかった場合はフォールバックリストを使用
+    if not items:
+        items = FALLBACK_UI_TYPES
+
     return items
 
 
 def get_sub_mode_items(self, context):
-    """選択された view_type に応じて詳細モードを動的取得"""
+    """選択された ui_type に応じて詳細モードを動的取得"""
     items = [("NONE", "Default / None", "Default mode or no sub-mode", "NONE", 0)]
 
     view_type = self.view_type
 
     # 1. 3D Viewport の 3D操作モード (Object, Edit, Sculpt等)
     if view_type == "VIEW_3D":
-        rna_prop = bpy.types.Object.bl_rna.properties.get("mode")
-        if rna_prop:
-            for idx, enum_item in enumerate(rna_prop.enum_items, start=1):
-                items.append(
-                    (
-                        enum_item.identifier,
-                        enum_item.name,
-                        enum_item.description,
-                        enum_item.icon,
-                        idx,
+        if hasattr(bpy.types, "Object"):
+            rna_prop = bpy.types.Object.bl_rna.properties.get("mode")
+            if rna_prop and rna_prop.enum_items:
+                for idx, enum_item in enumerate(rna_prop.enum_items, start=1):
+                    items.append(
+                        (
+                            enum_item.identifier,
+                            enum_item.name,
+                            enum_item.description,
+                            enum_item.icon,
+                            idx,
+                        )
                     )
-                )
 
     # 2. Outliner の表示モード (View Layer, Orphan Data, Scenes等)
     elif view_type == "OUTLINER":
-        rna_prop = bpy.types.SpaceOutliner.bl_rna.properties.get("display_mode")
-        if rna_prop:
-            for idx, enum_item in enumerate(rna_prop.enum_items, start=1):
-                items.append(
-                    (
-                        enum_item.identifier,
-                        enum_item.name,
-                        enum_item.description,
-                        enum_item.icon,
-                        idx,
+        if hasattr(bpy.types, "SpaceOutliner"):
+            rna_prop = bpy.types.SpaceOutliner.bl_rna.properties.get("display_mode")
+            if rna_prop and rna_prop.enum_items:
+                for idx, enum_item in enumerate(rna_prop.enum_items, start=1):
+                    items.append(
+                        (
+                            enum_item.identifier,
+                            enum_item.name,
+                            enum_item.description,
+                            enum_item.icon,
+                            idx,
+                        )
                     )
-                )
 
-    # 3. Node Editor のツリータイプ (Shader, Compositor, Geometry Nodes等)
-    elif view_type == "NODE_EDITOR":
-        rna_prop = bpy.types.SpaceNodeEditor.bl_rna.properties.get("tree_type")
-        if rna_prop:
-            for idx, enum_item in enumerate(rna_prop.enum_items, start=1):
-                items.append(
-                    (
-                        enum_item.identifier,
-                        enum_item.name,
-                        enum_item.description,
-                        enum_item.icon,
-                        idx,
+    # 3. Image / UV Editor のモード (VIEW, EDIT)
+    elif view_type in {"IMAGE_EDITOR", "UV"}:
+        if hasattr(bpy.types, "SpaceImageEditor"):
+            rna_prop = bpy.types.SpaceImageEditor.bl_rna.properties.get("mode")
+            if rna_prop and rna_prop.enum_items:
+                for idx, enum_item in enumerate(rna_prop.enum_items, start=1):
+                    items.append(
+                        (
+                            enum_item.identifier,
+                            enum_item.name,
+                            enum_item.description,
+                            enum_item.icon,
+                            idx,
+                        )
                     )
-                )
 
-    # 4. Image / UV Editor のモード (VIEW, EDIT)
-    elif view_type == "IMAGE_EDITOR":
-        rna_prop = bpy.types.SpaceImageEditor.bl_rna.properties.get("mode")
-        if rna_prop:
-            for idx, enum_item in enumerate(rna_prop.enum_items, start=1):
-                items.append(
-                    (
-                        enum_item.identifier,
-                        enum_item.name,
-                        enum_item.description,
-                        enum_item.icon,
-                        idx,
+    # 4. File / Asset Browser の参照モード
+    elif view_type in {"FILES", "FILE_BROWSER", "ASSETS", "ASSET_BROWSER"}:
+        if hasattr(bpy.types, "SpaceFileBrowser"):
+            rna_prop = bpy.types.SpaceFileBrowser.bl_rna.properties.get("browse_mode")
+            if rna_prop and rna_prop.enum_items:
+                for idx, enum_item in enumerate(rna_prop.enum_items, start=1):
+                    items.append(
+                        (
+                            enum_item.identifier,
+                            enum_item.name,
+                            enum_item.description,
+                            enum_item.icon,
+                            idx,
+                        )
                     )
-                )
-
-    # 5. File Browser / Asset Browser のタイプ
-    elif view_type == "FILE_BROWSER":
-        rna_prop = bpy.types.SpaceFileBrowser.bl_rna.properties.get("browse_mode")
-        if rna_prop:
-            for idx, enum_item in enumerate(rna_prop.enum_items, start=1):
-                items.append(
-                    (
-                        enum_item.identifier,
-                        enum_item.name,
-                        enum_item.description,
-                        enum_item.icon,
-                        idx,
-                    )
-                )
 
     return items
 
@@ -138,21 +164,24 @@ class PBTWindowLauncherPreset(PropertyGroup):
     preset_id: StringProperty(
         name="ID",
         default="",
+        update=trigger_operator_update,
     )
     name: StringProperty(
         name="Name",
         default="New Preset",
-        update=trigger_operator_update,  # 名前変更時にF3コマンド名を更新
+        update=trigger_operator_update,
     )
     view_type: EnumProperty(
         name="View Type",
         items=get_view_type_items,
-        default=1,
+        default=0,
+        update=trigger_operator_update,
     )
     sub_mode: EnumProperty(
         name="Sub Mode",
         items=get_sub_mode_items,
         default=0,
+        update=trigger_operator_update,
     )
     pos_x: IntProperty(
         name="X",
@@ -204,7 +233,7 @@ class PBT_OT_AddWindowLauncherPreset(Operator):
         item.name = f"Preset {len(prefs.window_launcher_presets)}"
         prefs.window_launcher_preset_index = len(prefs.window_launcher_presets) - 1
 
-        trigger_operator_update(self, context)  # 動的オペレーター再登録
+        trigger_operator_update(self, context)
         return {"FINISHED"}
 
 
@@ -226,7 +255,7 @@ class PBT_OT_RemoveWindowLauncherPreset(Operator):
             0, prefs.window_launcher_preset_index - 1
         )
 
-        trigger_operator_update(self, context)  # 動的オペレーター再登録
+        trigger_operator_update(self, context)
         return {"FINISHED"}
 
 

@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "pap4ra_blender_toolbox"
-version = "0.1.0"
+version = "0.2.0"
 name = "PAP4RA's Blender ToolBox"
 tagline = "Essential workflow utilities for Blender"
 maintainer = "PAP4RA"

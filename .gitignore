@@ -9,6 +9,7 @@ target/
 *.lock
 lib/
 bin/
+dev/
 
 # Virtual environments
 .venv

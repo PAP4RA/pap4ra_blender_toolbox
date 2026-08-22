@@ -1,21 +1,34 @@
 # type: ignore
 # src_python/operators/window_launcher.py
 
+import os
 import re
 
 import bpy
 from bpy.props import StringProperty
 from bpy.types import Operator
 
+from ..ipc import send_request_async, send_request_sync
+
 # 動的生成したクラスを追跡・保持するリスト
 dynamic_classes = []
+
+
+# -------------------------------------------------------------------
+# 旧識別子や表記揺れを正しく変換するマッピング
+# -------------------------------------------------------------------
+UI_TYPE_MAP = {
+    "FILE_BROWSER": "FILES",
+    "ASSET_BROWSER": "ASSETS",
+    "ASSET": "ASSETS",
+}
 
 
 # -------------------------------------------------------------------
 # ビュー・モード適用用ヘルパー関数
 # -------------------------------------------------------------------
 def apply_workspace_preset(window, view_type, sub_mode):
-    """作成された新規ウィンドウのエリアに対して view_type と sub_mode を適用する"""
+    """作成された新規ウィンドウのエリアに対して view_type(ui_type) と sub_mode を適用する"""
     if not window or not window.screen:
         return
 
@@ -31,20 +44,23 @@ def apply_workspace_preset(window, view_type, sub_mode):
     if not main_area:
         return
 
-    # 1. ビュータイプ（Space Type）の切り替え
+    # ビュータイプ（ui_type）の適用
     if view_type and view_type != "EMPTY":
-        try:
-            main_area.ui_type = view_type
-        except Exception as e:
-            print(f"[PBT] Failed to set ui_type to '{view_type}': {e}")
+        # 表記揺れや旧識別子の変換
+        target_ui_type = UI_TYPE_MAP.get(view_type, view_type)
 
-    # 2. サブモード（Sub Mode）の切り替え
+        try:
+            main_area.ui_type = target_ui_type
+        except (TypeError, AttributeError) as e:
+            print(f"[PBT] Failed to set ui_type to '{target_ui_type}': {e}")
+
+    # サブモード（Sub Mode）の条件付き切り替え
     if not sub_mode or sub_mode == "NONE":
         return
 
     space = main_area.spaces.active
 
-    # --- 3D Viewport のオブジェクトモード切り替え ---
+    # 3D Viewport のオブジェクトモード切り替
     if view_type == "VIEW_3D":
         active_obj = bpy.context.active_object
         if active_obj and sub_mode in {
@@ -58,35 +74,33 @@ def apply_workspace_preset(window, view_type, sub_mode):
         }:
             try:
                 bpy.ops.object.mode_set(mode=sub_mode)
-            except Exception as e:
+            except (RuntimeError, TypeError) as e:
                 print(f"[PBT] Could not set object mode to '{sub_mode}': {e}")
 
-    # --- Outliner の表示モード切り替え ---
+    # Outliner の表示モード切り替え
     elif view_type == "OUTLINER" and hasattr(space, "display_mode"):
         try:
             space.display_mode = sub_mode
-        except Exception as e:
+        except (TypeError, ValueError) as e:
             print(f"[PBT] Could not set Outliner display_mode to '{sub_mode}': {e}")
 
-    # --- Node Editor のツリータイプ切り替え ---
-    elif view_type == "NODE_EDITOR" and hasattr(space, "tree_type"):
-        try:
-            space.tree_type = sub_mode
-        except Exception as e:
-            print(f"[PBT] Could not set Node Editor tree_type to '{sub_mode}': {e}")
-
-    # --- Image Editor のモード切り替え ---
-    elif view_type == "IMAGE_EDITOR" and hasattr(space, "mode"):
+    # Image Editor のモード切り替え
+    elif view_type in {"IMAGE_EDITOR", "UV"} and hasattr(space, "mode"):
         try:
             space.mode = sub_mode
-        except Exception as e:
+        except (TypeError, ValueError) as e:
             print(f"[PBT] Could not set Image Editor mode to '{sub_mode}': {e}")
 
-    # --- File Browser のモード切り替え ---
-    elif view_type == "FILE_BROWSER" and hasattr(space, "browse_mode"):
+    # File Browser の参照モード切り替え
+    elif view_type in {
+        "FILES",
+        "FILE_BROWSER",
+        "ASSETS",
+        "ASSET_BROWSER",
+    } and hasattr(space, "browse_mode"):
         try:
             space.browse_mode = sub_mode
-        except Exception as e:
+        except (TypeError, ValueError) as e:
             print(f"[PBT] Could not set File Browser browse_mode to '{sub_mode}': {e}")
 
 
@@ -122,21 +136,31 @@ class PBT_OT_ExecuteWindowLauncher(Operator):
         target_sub_mode = ""
         preset_name = "Custom"
 
-        # 1. 引数で直接ビュータイプが指定された場合
+        # 配置情報の初期値 (デフォルト値)
+        target_x = 100
+        target_y = 100
+        target_width = 800
+        target_height = 600
+
+        # 引数で直接ビュータイプが指定された場合
         if self.custom_view_type:
             target_view_type = self.custom_view_type
             target_sub_mode = self.custom_sub_mode
 
-        # 2. preset_id が指定されている場合はIDから検索
+        # preset_id が指定されている場合はIDから検索
         elif self.preset_id:
             for p in prefs.window_launcher_presets:
                 if p.preset_id == self.preset_id:
                     target_view_type = p.view_type
                     target_sub_mode = p.sub_mode
                     preset_name = p.name
+                    target_x = p.pos_x
+                    target_y = p.pos_y
+                    target_width = p.width
+                    target_height = p.height
                     break
 
-        # 3. 指定がない場合は UI のアクティブなインデックスから取得
+        # 指定がない場合は UI のアクティブなインデックスから取得
         else:
             presets = prefs.window_launcher_presets
             current_idx = prefs.window_launcher_preset_index
@@ -145,6 +169,10 @@ class PBT_OT_ExecuteWindowLauncher(Operator):
                 target_view_type = p.view_type
                 target_sub_mode = p.sub_mode
                 preset_name = p.name
+                target_x = p.pos_x
+                target_y = p.pos_y
+                target_width = p.width
+                target_height = p.height
 
         if not target_view_type:
             self.report({"WARNING"}, "No valid preset or view type specified.")
@@ -154,6 +182,20 @@ class PBT_OT_ExecuteWindowLauncher(Operator):
         print(f"Target Preset Name : {preset_name}")
         print(f"Target View Type   : {target_view_type}")
         print(f"Target Sub Mode    : {target_sub_mode}")
+        print(
+            f"Target Placement   : ({target_x}, {target_y}) {target_width}x{target_height}"
+        )
+
+        current_pid = os.getpid()
+
+        # Rustへ事前状態の保存を要求 (wl_prepare)
+        prepare_req = {
+            "pid": current_pid,
+        }
+        print("Sending wl_prepare request to Rust backend...")
+        res_prepare = send_request_sync("wl_prepare", prepare_req)
+        if not res_prepare or res_prepare.get("status") != "ok":
+            print(f"[PBT] Warning: wl_prepare failed or timed out: {res_prepare}")
 
         # 新しいウィンドウを開く
         print("Opening new window...")
@@ -164,6 +206,17 @@ class PBT_OT_ExecuteWindowLauncher(Operator):
 
         # ビューおよびサブモードの適用
         apply_workspace_preset(new_window, target_view_type, target_sub_mode)
+
+        # Rustへ差分検出と配置適用を要求 (wl_apply)
+        apply_req = {
+            "pid": current_pid,
+            "x": target_x,
+            "y": target_y,
+            "width": target_width,
+            "height": target_height,
+        }
+        print("Sending wl_apply request to Rust backend...")
+        send_request_async("wl_apply", apply_req)
 
         print(f"New Window Configured: {new_window}")
         print("=========================================\n")
@@ -177,25 +230,36 @@ class PBT_OT_ExecuteWindowLauncher(Operator):
 # -------------------------------------------------------------------
 def update_dynamic_operators():
     """Preferencesのプリセット一覧から動的にオペレーターを生成・登録する"""
-    global dynamic_classes
+
+    # contextからPreferencesを安全に取得
+    try:
+        package_name = __package__.rsplit(".", 1)[0]
+        addon = bpy.context.preferences.addons.get(package_name)
+        if not addon:
+            return 0.5
+        prefs = addon.preferences
+    except (AttributeError, IndexError):
+        return 0.5
+
+    if not hasattr(prefs, "window_launcher_presets"):
+        return 0.5
+
+    presets = prefs.window_launcher_presets
+
+    # プリセットデータがまだ読み込まれていない（空の）場合はリトライ
+    if len(presets) == 0:
+        return 0.5
 
     # すでに登録済みの動的クラスを解除
     for cls in reversed(dynamic_classes):
         try:
             bpy.utils.unregister_class(cls)
-        except Exception:
+        except RuntimeError:
             pass
     dynamic_classes.clear()
 
-    # contextからPreferencesを取得
-    try:
-        package_name = __package__.rsplit(".", 1)[0]
-        prefs = bpy.context.preferences.addons[package_name].preferences
-    except (AttributeError, KeyError):
-        return
-
     # 各プリセットに対応するオペレータークラスを動的作成
-    for preset in prefs.window_launcher_presets:
+    for preset in presets:
         # UUIDの先頭8文字のみを短縮IDとして使用して bl_idname の長さを抑える
         short_id = preset.preset_id.split("-")[0]
         safe_id = re.sub(r"[^a-zA-Z0-9_]", "_", short_id)
@@ -226,8 +290,17 @@ def update_dynamic_operators():
         try:
             bpy.utils.register_class(dynamic_cls)
             dynamic_classes.append(dynamic_cls)
-        except Exception as e:
+        except (RuntimeError, ValueError) as e:
             print(f"[PBT] Failed to register dynamic operator {bl_idname}: {e}")
+
+    print(f"[PBT] Dynamic operators registered: {len(dynamic_classes)}")
+    return None
+
+
+@bpy.app.handlers.persistent
+def on_load_post(dummy):
+    """Blenderのファイルロード完了時に呼ばれるコールバック"""
+    update_dynamic_operators()
 
 
 classes = (PBT_OT_ExecuteWindowLauncher,)
@@ -237,16 +310,23 @@ def register():
     for cls in classes:
         bpy.utils.register_class(cls)
 
-    # アプリ起動完了後に動的クラスを初回生成するタイマー登録
-    bpy.app.timers.register(update_dynamic_operators, first_interval=0.1)
+    # 起動時タイマー登録
+    bpy.app.timers.register(update_dynamic_operators, first_interval=0.2)
+
+    # ファイル読み込み完了イベントハンドラ登録
+    if on_load_post not in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.append(on_load_post)
 
 
 def unregister():
-    global dynamic_classes
+    # ハンドラの解除
+    if on_load_post in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(on_load_post)
+
     for cls in reversed(dynamic_classes):
         try:
             bpy.utils.unregister_class(cls)
-        except Exception:
+        except RuntimeError:
             pass
     dynamic_classes.clear()
 

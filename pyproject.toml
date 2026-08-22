@@ -1,6 +1,6 @@
 [project]
 name = "pap4ra_blender_toolbox"
-version = "0.1.0"
+version = "0.2.0"
 description = "PAP4RA's toolbox for blender"
 readme = "README.md"
 authors = [

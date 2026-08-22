@@ -4,70 +4,35 @@
 import uuid
 
 import bpy
-from bpy.props import BoolProperty, CollectionProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, CollectionProperty, IntProperty
 from bpy.types import AddonPreferences
 
-from . import note_opener_prefs, window_launcher_prefs
+from . import window_launcher_prefs
 
 
 class PBTPreferences(AddonPreferences):
     bl_idname = __package__.rsplit(".", 1)[0]
 
     # アコーディオン開閉フラグ
-    show_md_opener: BoolProperty(
-        name="Note Opener Settings",
-        default=True,
-    )
     show_window_launcher: BoolProperty(
         name="Window Launcher Settings",
         default=False,
     )
 
-    # --- Noteを開く機能の設定 ---
-    md_output_dir: StringProperty(
-        name="Output Directory",
-        subtype="DIR_PATH",
-        default="//",
-    )
-    md_filename: StringProperty(
-        name="File Name",
-        default="note.md",
-    )
-    md_template_file: StringProperty(
-        name="Template File",
-        subtype="FILE_PATH",
-        default="",
-    )
-
     # --- ウィンドウ指定機能の設定 ---
-    window_launcher_presets: CollectionProperty(  # <- new
-        type=window_launcher_prefs.PBTWindowLauncherPreset,  # <- new
+    window_launcher_presets: CollectionProperty(
+        type=window_launcher_prefs.PBTWindowLauncherPreset,
     )
-    window_launcher_preset_index: IntProperty(  # <- new
+    window_launcher_preset_index: IntProperty(
         default=0,
     )
 
     def draw(self, context):
         layout = self.layout
 
-        if len(self.window_launcher_presets) == 0:  # <- new
-            item = self.window_launcher_presets.add()  # <- new
+        if len(self.window_launcher_presets) == 0:
+            item = self.window_launcher_presets.add()
             item.preset_id = str(uuid.uuid4())
-
-        # === Noteを開く機能 アコーディオン ===
-        box1 = layout.box()
-        row1 = box1.row()
-        icon1 = "TRIA_DOWN" if self.show_md_opener else "TRIA_RIGHT"
-        row1.prop(
-            self,
-            "show_md_opener",
-            text="Noteを作成・開く機能設定",
-            icon=icon1,
-            emboss=False,
-        )
-
-        if self.show_md_opener:
-            note_opener_prefs.draw_note_opener_ui(self, box1)
 
         # === ウィンドウ指定機能 アコーディオン ===
         box2 = layout.box()
