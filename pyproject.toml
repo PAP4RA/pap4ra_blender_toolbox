@@ -8,22 +8,11 @@ authors = [
 ]
 requires-python = ">=3.13"
 
-
-[build-system]
-requires = ["maturin>=1.0,<2.0"]
-build-backend = "maturin"
-
 [dependency-groups]
 dev = [
     "fake-bpy-module-latest>=20260810",
-    "maturin>=1.14.1",
 ]
 
 [tool.uv]
 link-mode = "copy"
-
-[tool.maturin]
-manifest-path = "src-pyo3/Cargo.toml"
-module-name = "src_python"
-
 
