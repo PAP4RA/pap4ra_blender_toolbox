@@ -10,6 +10,9 @@ target/
 lib/
 bin/
 dev/
+.scratch/
+*tmp/
+*testdata/
 
 # Virtual environments
 .venv

@@ -7,6 +7,13 @@ import threading
 import uuid
 from pathlib import Path
 
+from .preferences import console_flags
+
+
+def _debug_print(text: str) -> None:
+    if console_flags.ipc_console_log:
+        print(text)
+
 
 class IPCManager:
     def __init__(self):
@@ -20,7 +27,7 @@ class IPCManager:
         self.start_process()
 
     def start_process(self):
-        exe_path = Path(__file__).parent / "bin" / "pbtd.exe"
+        exe_path = Path(__file__).parent / "bin" / "ptbd.exe"
         if not exe_path.exists():
             print(f"Python Debug: binary not found at {exe_path}")
             return
@@ -58,7 +65,7 @@ class IPCManager:
                 break
 
             trimmed = line.strip()
-            print(f"Rust -> Python (JSON): {trimmed}")
+            _debug_print(f"Rust -> Python (JSON): {trimmed}")
 
             # 受信したJSONパースと待機解除処理
             try:
@@ -77,14 +84,14 @@ class IPCManager:
             line = self.process.stderr.readline()
             if not line:
                 break
-            print(f"Rust Log: {line.strip()}")
+            _debug_print(f"Rust Log: {line.strip()}")
 
     def send_message(self, message: str):
         if self.process and self.process.stdin:
             try:
                 self.process.stdin.write(message + "\n")
                 self.process.stdin.flush()
-                print(f"Python Debug: sent message -> {message}")
+                _debug_print(f"Python Debug: sent message -> {message}")
             except (BrokenPipeError, OSError) as e:
                 print(f"Python Debug: failed to send message: {e}")
 
@@ -144,7 +151,7 @@ class IPCManager:
                 self.process.wait(timeout=3)
             except subprocess.TimeoutExpired:
                 self.process.kill()
-            print("Python Debug: process terminated")
+            _debug_print("Python Debug: process terminated")
         self.process = None
 
 

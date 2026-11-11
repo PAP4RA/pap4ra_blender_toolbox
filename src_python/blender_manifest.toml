@@ -1,12 +1,11 @@
 schema_version = "1.0.0"
 
-id = "pap4ra_blender_toolbox"
-version = "0.2.0"
-name = "PAP4RA's Blender ToolBox"
+id = "pap4ra_tools_blender"
+version = "0.3.0"
+name = "PAP4RA Tools Blender"
 tagline = "Essential workflow utilities for Blender"
 maintainer = "PAP4RA"
+license = ["SPDX:GPL-3.0-or-later"]
+
 type = "add-on"
 blender_version_min = "5.2.0"
-license = [
-  "SPDX:GPL-3.0-or-later",
-]
