@@ -1,4 +1,5 @@
-# src_python/__init__.py
+# src/__init__.py
+
 import importlib
 import sys
 

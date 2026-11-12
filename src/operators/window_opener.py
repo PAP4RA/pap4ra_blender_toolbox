@@ -1,5 +1,4 @@
-# type: ignore
-# src_python/operators/window_opener.py
+# src/operators/window_opener.py
 
 import os
 
@@ -10,8 +9,8 @@ from bpy.types import Operator
 from ..ipc import send_request_async, send_request_sync
 
 
-class PBT_OT_WindowOpener(Operator):
-    bl_idname = "pbt.wop"
+class PTBL_OT_WindowOpener(Operator):
+    bl_idname = "ptbl.wop"
     bl_label = "Window Opener"
 
     # パラメータ定義
@@ -34,7 +33,7 @@ class PBT_OT_WindowOpener(Operator):
         }
         res_prepare = send_request_sync("wl_prepare", prepare_req)
         if not res_prepare or res_prepare.get("status") != "ok":
-            print(f"[PBT] Warning: wl_prepare failed or timed out: {res_prepare}")
+            print(f"[PTBL] Warning: wl_prepare failed or timed out: {res_prepare}")
 
         # 新規ウィンドウ生成
         bpy.ops.wm.window_new()
@@ -59,7 +58,7 @@ class PBT_OT_WindowOpener(Operator):
         if (
             self.object_mode
             and self.ui_type == "VIEW_3D"
-            and bpy.ops.object.mode_set.poll()
+            and bpy.ops.object.mode_set.poll()  # pyright: ignore[reportCallIssue] fake bpy定義エラー 20261112_173801
         ):
             bpy.ops.object.mode_set(mode=self.object_mode)
 
@@ -76,7 +75,7 @@ class PBT_OT_WindowOpener(Operator):
         return {"FINISHED"}
 
 
-classes = (PBT_OT_WindowOpener,)
+classes = (PTBL_OT_WindowOpener,)
 
 
 def register():

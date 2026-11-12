@@ -1,5 +1,4 @@
-# src_python/preferences/__init__.py
-# type: ignore
+# src/preferences/__init__.py
 
 import uuid
 
@@ -18,8 +17,8 @@ def _update_console_log(self, context):
     _sync_console_log_flag(self.ipc_console_log)
 
 
-class PBTPreferences(AddonPreferences):
-    bl_idname = __package__.rsplit(".", 1)[0]
+class PTBLPreferences(AddonPreferences):
+    bl_idname = __name__.rsplit(".", 1)[0]
 
     # --- 開発・デバッグ ---
     ipc_console_log: BoolProperty(
@@ -37,7 +36,7 @@ class PBTPreferences(AddonPreferences):
 
     # --- ウィンドウ指定機能の設定 ---
     window_launcher_presets: CollectionProperty(
-        type=window_launcher_prefs.PBTWindowLauncherPreset,
+        type=window_launcher_prefs.PTBLWindowLauncherPreset,
     )
     window_launcher_preset_index: IntProperty(
         default=0,
@@ -74,17 +73,17 @@ class PBTPreferences(AddonPreferences):
 def register():
     for cls in window_launcher_prefs.classes:
         bpy.utils.register_class(cls)
-    bpy.utils.register_class(PBTPreferences)
+    bpy.utils.register_class(PTBLPreferences)
 
     # 保存済み設定値をランタイムフラグへ初期反映する。
     # update コールバックは変更時にしか発火しないため、起動・再読み込み時はここで合わせる。
-    addon_key = PBTPreferences.bl_idname
+    addon_key = PTBLPreferences.bl_idname
     if addon_key in bpy.context.preferences.addons:
         prefs = bpy.context.preferences.addons[addon_key].preferences
         _sync_console_log_flag(prefs.ipc_console_log)
 
 
 def unregister():
-    bpy.utils.unregister_class(PBTPreferences)
+    bpy.utils.unregister_class(PTBLPreferences)
     for cls in reversed(window_launcher_prefs.classes):
         bpy.utils.unregister_class(cls)

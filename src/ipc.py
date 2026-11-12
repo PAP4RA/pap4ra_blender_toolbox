@@ -1,5 +1,4 @@
-# type: ignore
-# src_python\ipc.py
+# src/ipc.py
 
 import json
 import subprocess

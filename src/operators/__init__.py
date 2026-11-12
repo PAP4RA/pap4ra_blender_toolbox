@@ -1,5 +1,4 @@
-# type: ignore
-# src_python/operators/__init__.py
+# src/operators/__init__.py
 
 from . import blend_path, window_launcher, window_opener
 

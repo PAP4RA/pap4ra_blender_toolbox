@@ -1,4 +1,4 @@
-# src_python\operators\blend_path.py
+# src/operators/blend_path.py
 
 import os
 
@@ -6,7 +6,7 @@ import bpy
 
 
 class WM_OT_CopyBlendPath(bpy.types.Operator):
-    bl_idname = "pbt.get_blend_path"
+    bl_idname = "ptbl.get_blend_path"
     bl_label = "Copy Blend File Path"
 
     def execute(self, context):
@@ -21,7 +21,7 @@ class WM_OT_CopyBlendPath(bpy.types.Operator):
 
 
 class WM_OT_OpenBlendDirectory(bpy.types.Operator):
-    bl_idname = "pbt.open_blend_directory"
+    bl_idname = "ptbl.open_blend_directory"
     bl_label = "Open Blend Directory"
 
     def execute(self, context):

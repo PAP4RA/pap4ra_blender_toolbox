@@ -1,11 +1,13 @@
-# type: ignore
-# src_python/preferences/window_launcher_prefs.py
+# src/preferences/window_launcher_prefs.py
 
 import uuid
 
 import bpy
 from bpy.props import EnumProperty, IntProperty, StringProperty
 from bpy.types import Operator, PropertyGroup, UIList
+
+assert __package__ is not None
+_PACKAGE_NAME = __package__.rsplit(".", 1)[0]
 
 
 # -------------------------------------------------------------------
@@ -17,8 +19,8 @@ def trigger_operator_update(self, context):
         from ..operators.window_launcher import update_dynamic_operators
 
         update_dynamic_operators()
-    except Exception as e:
-        print(f"[PBT] Failed to update dynamic operators: {e}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[PTBL] Failed to update dynamic operators: {e}")
 
 
 # -------------------------------------------------------------------
@@ -63,7 +65,9 @@ def get_view_type_items(self, context):
     items = []
 
     if hasattr(bpy.types, "Area"):
-        rna_prop = bpy.types.Area.bl_rna.properties.get("ui_type")
+        rna_prop: bpy.types.EnumProperty | None = bpy.types.Area.bl_rna.properties.get(
+            "ui_type"
+        )
         if rna_prop and rna_prop.enum_items:
             for enum_item in rna_prop.enum_items:
                 if enum_item.identifier not in {"EMPTY", "STATUSBAR", "TOPBAR"}:
@@ -139,20 +143,21 @@ def get_sub_mode_items(self, context):
                     )
 
     # 4. File / Asset Browser の参照モード
-    elif view_type in {"FILES", "FILE_BROWSER", "ASSETS", "ASSET_BROWSER"}:
-        if hasattr(bpy.types, "SpaceFileBrowser"):
-            rna_prop = bpy.types.SpaceFileBrowser.bl_rna.properties.get("browse_mode")
-            if rna_prop and rna_prop.enum_items:
-                for idx, enum_item in enumerate(rna_prop.enum_items, start=1):
-                    items.append(
-                        (
-                            enum_item.identifier,
-                            enum_item.name,
-                            enum_item.description,
-                            enum_item.icon,
-                            idx,
-                        )
+    elif view_type in {"FILES", "FILE_BROWSER", "ASSETS", "ASSET_BROWSER"} and hasattr(
+        bpy.types, "SpaceFileBrowser"
+    ):
+        rna_prop = bpy.types.SpaceFileBrowser.bl_rna.properties.get("browse_mode")
+        if rna_prop and rna_prop.enum_items:
+            for idx, enum_item in enumerate(rna_prop.enum_items, start=1):
+                items.append(
+                    (
+                        enum_item.identifier,
+                        enum_item.name,
+                        enum_item.description,
+                        enum_item.icon,
+                        idx,
                     )
+                )
 
     return items
 
@@ -160,7 +165,7 @@ def get_sub_mode_items(self, context):
 # -------------------------------------------------------------------
 # ウィンドウプリセット用 PropertyGroup
 # -------------------------------------------------------------------
-class PBTWindowLauncherPreset(PropertyGroup):
+class PTBLWindowLauncherPreset(PropertyGroup):
     preset_id: StringProperty(
         name="ID",
         default="",
@@ -206,7 +211,7 @@ class PBTWindowLauncherPreset(PropertyGroup):
 # -------------------------------------------------------------------
 # プリセットリスト用 UIList
 # -------------------------------------------------------------------
-class PBT_UL_WindowLauncherPresetList(UIList):
+class PTBL_UL_WindowLauncherPresetList(UIList):
     def draw_item(
         self, context, layout, data, item, icon, active_data, active_propname, index
     ):
@@ -221,12 +226,12 @@ class PBT_UL_WindowLauncherPresetList(UIList):
 # -------------------------------------------------------------------
 # プリセット追加・削除用オペレーター
 # -------------------------------------------------------------------
-class PBT_OT_AddWindowLauncherPreset(Operator):
-    bl_idname = "pbt.add_window_launcher_preset"
+class PTBL_OT_AddWindowLauncherPreset(Operator):
+    bl_idname = "ptbl.add_window_launcher_preset"
     bl_label = "Add Window Launcher Preset"
 
     def execute(self, context):
-        package_name = __package__.rsplit(".", 1)[0]
+        package_name = _PACKAGE_NAME
         prefs = context.preferences.addons[package_name].preferences
         item = prefs.window_launcher_presets.add()
         item.preset_id = str(uuid.uuid4())
@@ -237,18 +242,18 @@ class PBT_OT_AddWindowLauncherPreset(Operator):
         return {"FINISHED"}
 
 
-class PBT_OT_RemoveWindowLauncherPreset(Operator):
-    bl_idname = "pbt.remove_window_launcher_preset"
+class PTBL_OT_RemoveWindowLauncherPreset(Operator):
+    bl_idname = "ptbl.remove_window_launcher_preset"
     bl_label = "Remove Window Launcher Preset"
 
     @classmethod
     def poll(cls, cls_context):
-        package_name = __package__.rsplit(".", 1)[0]
+        package_name = _PACKAGE_NAME
         prefs = cls_context.preferences.addons[package_name].preferences
         return len(prefs.window_launcher_presets) > 1
 
     def execute(self, context):
-        package_name = __package__.rsplit(".", 1)[0]
+        package_name = _PACKAGE_NAME
         prefs = context.preferences.addons[package_name].preferences
         prefs.window_launcher_presets.remove(prefs.window_launcher_preset_index)
         prefs.window_launcher_preset_index = max(
@@ -265,7 +270,7 @@ class PBT_OT_RemoveWindowLauncherPreset(Operator):
 def draw_window_launcher_ui(prefs, layout):
     row = layout.row()
     row.template_list(
-        "PBT_UL_WindowLauncherPresetList",
+        "PTBL_UL_WindowLauncherPresetList",
         "",
         prefs,
         "window_launcher_presets",
@@ -275,8 +280,8 @@ def draw_window_launcher_ui(prefs, layout):
     )
 
     col_btn = row.column(align=True)
-    col_btn.operator("pbt.add_window_launcher_preset", icon="ADD", text="")
-    col_btn.operator("pbt.remove_window_launcher_preset", icon="REMOVE", text="")
+    col_btn.operator("ptbl.add_window_launcher_preset", icon="ADD", text="")
+    col_btn.operator("ptbl.remove_window_launcher_preset", icon="REMOVE", text="")
 
     if prefs.window_launcher_presets and prefs.window_launcher_preset_index < len(
         prefs.window_launcher_presets
@@ -310,8 +315,8 @@ def draw_window_launcher_ui(prefs, layout):
 
 
 classes = (
-    PBTWindowLauncherPreset,
-    PBT_UL_WindowLauncherPresetList,
-    PBT_OT_AddWindowLauncherPreset,
-    PBT_OT_RemoveWindowLauncherPreset,
+    PTBLWindowLauncherPreset,
+    PTBL_UL_WindowLauncherPresetList,
+    PTBL_OT_AddWindowLauncherPreset,
+    PTBL_OT_RemoveWindowLauncherPreset,
 )

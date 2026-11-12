@@ -1,5 +1,4 @@
-# type: ignore
-# src_python/operators/window_launcher.py
+# src/operators/window_launcher.py
 
 import os
 import re
@@ -10,9 +9,11 @@ from bpy.types import Operator
 
 from ..ipc import send_request_async, send_request_sync
 
+assert __package__ is not None
+_PACKAGE_NAME = __package__.rsplit(".", 1)[0]
+
 # 動的生成したクラスを追跡・保持するリスト
 dynamic_classes = []
-
 
 # -------------------------------------------------------------------
 # 旧識別子や表記揺れを正しく変換するマッピング
@@ -52,7 +53,7 @@ def apply_workspace_preset(window, view_type, sub_mode):
         try:
             main_area.ui_type = target_ui_type
         except (TypeError, AttributeError) as e:
-            print(f"[PBT] Failed to set ui_type to '{target_ui_type}': {e}")
+            print(f"[PTBL] Failed to set ui_type to '{target_ui_type}': {e}")
 
     # サブモード（Sub Mode）の条件付き切り替え
     if not sub_mode or sub_mode == "NONE":
@@ -75,21 +76,21 @@ def apply_workspace_preset(window, view_type, sub_mode):
             try:
                 bpy.ops.object.mode_set(mode=sub_mode)
             except (RuntimeError, TypeError) as e:
-                print(f"[PBT] Could not set object mode to '{sub_mode}': {e}")
+                print(f"[PTBL] Could not set object mode to '{sub_mode}': {e}")
 
     # Outliner の表示モード切り替え
     elif view_type == "OUTLINER" and hasattr(space, "display_mode"):
         try:
             space.display_mode = sub_mode
         except (TypeError, ValueError) as e:
-            print(f"[PBT] Could not set Outliner display_mode to '{sub_mode}': {e}")
+            print(f"[PTBL] Could not set Outliner display_mode to '{sub_mode}': {e}")
 
     # Image Editor のモード切り替え
     elif view_type in {"IMAGE_EDITOR", "UV"} and hasattr(space, "mode"):
         try:
             space.mode = sub_mode
         except (TypeError, ValueError) as e:
-            print(f"[PBT] Could not set Image Editor mode to '{sub_mode}': {e}")
+            print(f"[PTBL] Could not set Image Editor mode to '{sub_mode}': {e}")
 
     # File Browser の参照モード切り替え
     elif view_type in {
@@ -101,14 +102,14 @@ def apply_workspace_preset(window, view_type, sub_mode):
         try:
             space.browse_mode = sub_mode
         except (TypeError, ValueError) as e:
-            print(f"[PBT] Could not set File Browser browse_mode to '{sub_mode}': {e}")
+            print(f"[PTBL] Could not set File Browser browse_mode to '{sub_mode}': {e}")
 
 
 # -------------------------------------------------------------------
 # 汎用実行オペレーター（ID直接指定・パラメータ直接指定・UI選択に対応）
 # -------------------------------------------------------------------
-class PBT_OT_ExecuteWindowLauncher(Operator):
-    bl_idname = "pbt.execute_window_launcher"
+class PTBL_OT_ExecuteWindowLauncher(Operator):
+    bl_idname = "ptbl.execute_window_launcher"
     bl_label = "Execute Window Launcher"
     bl_description = "Open a new window based on preset or custom preferences"
 
@@ -129,7 +130,7 @@ class PBT_OT_ExecuteWindowLauncher(Operator):
     )
 
     def execute(self, context):
-        package_name = __package__.rsplit(".", 1)[0]
+        package_name = _PACKAGE_NAME
         prefs = context.preferences.addons[package_name].preferences
 
         target_view_type = ""
@@ -178,7 +179,7 @@ class PBT_OT_ExecuteWindowLauncher(Operator):
             self.report({"WARNING"}, "No valid preset or view type specified.")
             return {"CANCELLED"}
 
-        print("\n=== [PBT] Window Launcher Executing ===")
+        print("\n=== [PTBL] Window Launcher Executing ===")
         print(f"Target Preset Name : {preset_name}")
         print(f"Target View Type   : {target_view_type}")
         print(f"Target Sub Mode    : {target_sub_mode}")
@@ -195,7 +196,7 @@ class PBT_OT_ExecuteWindowLauncher(Operator):
         print("Sending wl_prepare request to Rust backend...")
         res_prepare = send_request_sync("wl_prepare", prepare_req)
         if not res_prepare or res_prepare.get("status") != "ok":
-            print(f"[PBT] Warning: wl_prepare failed or timed out: {res_prepare}")
+            print(f"[PTBL] Warning: wl_prepare failed or timed out: {res_prepare}")
 
         # 新しいウィンドウを開く
         print("Opening new window...")
@@ -233,7 +234,7 @@ def update_dynamic_operators():
 
     # contextからPreferencesを安全に取得
     try:
-        package_name = __package__.rsplit(".", 1)[0]
+        package_name = _PACKAGE_NAME
         addon = bpy.context.preferences.addons.get(package_name)
         if not addon:
             return 0.5
@@ -264,13 +265,13 @@ def update_dynamic_operators():
         short_id = preset.preset_id.split("-")[0]
         safe_id = re.sub(r"[^a-zA-Z0-9_]", "_", short_id)
 
-        bl_idname = f"pbt.wl_{safe_id}"
+        bl_idname = f"ptbl.wl_{safe_id}"
         bl_label = f"WL: {preset.name}"
 
         # 実行用のアクション関数
         def create_execute(p_id):
             def execute_func(self, context):
-                return bpy.ops.pbt.execute_window_launcher(preset_id=p_id)
+                return bpy.ops.ptbl.execute_window_launcher(preset_id=p_id)  # pyright: ignore[reportAttributeAccessIssue] 自作ops 20261112
 
             return execute_func
 
@@ -283,7 +284,7 @@ def update_dynamic_operators():
         }
 
         # クラス名の一意化
-        cls_name = f"PBT_OT_DynamicLaunchPreset_{safe_id}"
+        cls_name = f"PTBL_OT_DynamicLaunchPreset_{safe_id}"
         dynamic_cls = type(cls_name, (Operator,), cls_dict)
 
         # 登録および追跡リストへ追加
@@ -291,9 +292,9 @@ def update_dynamic_operators():
             bpy.utils.register_class(dynamic_cls)
             dynamic_classes.append(dynamic_cls)
         except (RuntimeError, ValueError) as e:
-            print(f"[PBT] Failed to register dynamic operator {bl_idname}: {e}")
+            print(f"[PTBL] Failed to register dynamic operator {bl_idname}: {e}")
 
-    print(f"[PBT] Dynamic operators registered: {len(dynamic_classes)}")
+    print(f"[PTBL] Dynamic operators registered: {len(dynamic_classes)}")
     return None
 
 
@@ -303,7 +304,7 @@ def on_load_post(dummy):
     update_dynamic_operators()
 
 
-classes = (PBT_OT_ExecuteWindowLauncher,)
+classes = (PTBL_OT_ExecuteWindowLauncher,)
 
 
 def register():

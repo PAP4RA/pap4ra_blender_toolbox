@@ -1,0 +1,37 @@
+// // .zed\settings.json
+//
+// {
+//   "lsp": {
+//     "basedpyright": {
+//       "settings": {
+//         "python": {
+//           "pythonPath": ".venv/Scripts/python.exe",
+//           "venvPath": ".",
+//           "venv": ".venv",
+//           "analysis": {
+//             "typeCheckingMode": "basic",
+//             "diagnosticSeverityOverrides": {
+//               "reportMissingModuleSource": "none",
+//               "reportOptionalMemberAccess": "none",
+//               "reportInvalidTypeForm": "none",
+//               "reportAttributeAccessIssue": "none",
+//               // "reportExplicitAny": "none",
+//               // "reportUnusedParameter": "none",
+//               // "reportAssignmentType": "none",
+//               // "reportUnannotatedClassAttribute": "none",
+//               // "reportMissingParameterType": "none",
+//               // "reportUnknownParameterType": "none",
+//               // "reportUnusedCallResult": "none",
+//               // "reportAny": "none",
+//               // "reportUninitializedInstanceVariable": "none",
+//               // "reportUnknownVariableType": "none",
+//               // "reportIncompatibleMethodOverride": "none",
+//               // "reportImplicitOverride": "none",
+//               // "reportUnknownMemberType": "none",
+//             },
+//           },
+//         },
+//       },
+//     },
+//   },
+// }
