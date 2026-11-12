@@ -1,5 +1,6 @@
 # src/operators/window_opener.py
 
+import logging
 import os
 
 import bpy
@@ -7,6 +8,8 @@ from bpy.props import StringProperty
 from bpy.types import Operator
 
 from ..ipc import send_request_async, send_request_sync
+
+_log = logging.getLogger(__name__)
 
 
 class PTBL_OT_WindowOpener(Operator):
@@ -33,7 +36,7 @@ class PTBL_OT_WindowOpener(Operator):
         }
         res_prepare = send_request_sync("wl_prepare", prepare_req)
         if not res_prepare or res_prepare.get("status") != "ok":
-            print(f"[PTBL] Warning: wl_prepare failed or timed out: {res_prepare}")
+            _log.warning(f"wl_prepare failed or timed out: {res_prepare}")
 
         # 新規ウィンドウ生成
         bpy.ops.wm.window_new()

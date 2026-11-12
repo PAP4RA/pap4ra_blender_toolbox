@@ -1,5 +1,6 @@
 # src/operators/window_launcher.py
 
+import logging
 import os
 import re
 
@@ -11,6 +12,8 @@ from ..ipc import send_request_async, send_request_sync
 
 assert __package__ is not None
 _PACKAGE_NAME = __package__.rsplit(".", 1)[0]
+
+_log = logging.getLogger(__name__)
 
 # 動的生成したクラスを追跡・保持するリスト
 dynamic_classes = []
@@ -53,7 +56,7 @@ def apply_workspace_preset(window, view_type, sub_mode):
         try:
             main_area.ui_type = target_ui_type
         except (TypeError, AttributeError) as e:
-            print(f"[PTBL] Failed to set ui_type to '{target_ui_type}': {e}")
+            _log.error(f"Failed to set ui_type to '{target_ui_type}': {e}")
 
     # サブモード（Sub Mode）の条件付き切り替え
     if not sub_mode or sub_mode == "NONE":
@@ -76,21 +79,21 @@ def apply_workspace_preset(window, view_type, sub_mode):
             try:
                 bpy.ops.object.mode_set(mode=sub_mode)
             except (RuntimeError, TypeError) as e:
-                print(f"[PTBL] Could not set object mode to '{sub_mode}': {e}")
+                _log.warning(f"Could not set object mode to '{sub_mode}': {e}")
 
     # Outliner の表示モード切り替え
     elif view_type == "OUTLINER" and hasattr(space, "display_mode"):
         try:
             space.display_mode = sub_mode
         except (TypeError, ValueError) as e:
-            print(f"[PTBL] Could not set Outliner display_mode to '{sub_mode}': {e}")
+            _log.warning(f"Could not set Outliner display_mode to '{sub_mode}': {e}")
 
     # Image Editor のモード切り替え
     elif view_type in {"IMAGE_EDITOR", "UV"} and hasattr(space, "mode"):
         try:
             space.mode = sub_mode
         except (TypeError, ValueError) as e:
-            print(f"[PTBL] Could not set Image Editor mode to '{sub_mode}': {e}")
+            _log.warning(f"Could not set Image Editor mode to '{sub_mode}': {e}")
 
     # File Browser の参照モード切り替え
     elif view_type in {
@@ -102,7 +105,7 @@ def apply_workspace_preset(window, view_type, sub_mode):
         try:
             space.browse_mode = sub_mode
         except (TypeError, ValueError) as e:
-            print(f"[PTBL] Could not set File Browser browse_mode to '{sub_mode}': {e}")
+            _log.warning(f"Could not set File Browser browse_mode to '{sub_mode}': {e}")
 
 
 # -------------------------------------------------------------------
@@ -179,12 +182,11 @@ class PTBL_OT_ExecuteWindowLauncher(Operator):
             self.report({"WARNING"}, "No valid preset or view type specified.")
             return {"CANCELLED"}
 
-        print("\n=== [PTBL] Window Launcher Executing ===")
-        print(f"Target Preset Name : {preset_name}")
-        print(f"Target View Type   : {target_view_type}")
-        print(f"Target Sub Mode    : {target_sub_mode}")
-        print(
-            f"Target Placement   : ({target_x}, {target_y}) {target_width}x{target_height}"
+        _log.debug(f"Window Launcher Executing: preset={preset_name}")
+        _log.debug(f"Target View Type: {target_view_type}")
+        _log.debug(f"Target Sub Mode: {target_sub_mode}")
+        _log.debug(
+            f"Target Placement: ({target_x}, {target_y}) {target_width}x{target_height}"
         )
 
         current_pid = os.getpid()
@@ -193,13 +195,13 @@ class PTBL_OT_ExecuteWindowLauncher(Operator):
         prepare_req = {
             "pid": current_pid,
         }
-        print("Sending wl_prepare request to Rust backend...")
+        _log.debug("Sending wl_prepare request to Rust backend...")
         res_prepare = send_request_sync("wl_prepare", prepare_req)
         if not res_prepare or res_prepare.get("status") != "ok":
-            print(f"[PTBL] Warning: wl_prepare failed or timed out: {res_prepare}")
+            _log.warning(f"wl_prepare failed or timed out: {res_prepare}")
 
         # 新しいウィンドウを開く
-        print("Opening new window...")
+        _log.debug("Opening new window...")
         bpy.ops.wm.window_new()
 
         # 新しく開いたウィンドウを取得（最後の要素）
@@ -216,11 +218,10 @@ class PTBL_OT_ExecuteWindowLauncher(Operator):
             "width": target_width,
             "height": target_height,
         }
-        print("Sending wl_apply request to Rust backend...")
+        _log.debug("Sending wl_apply request to Rust backend...")
         send_request_async("wl_apply", apply_req)
 
-        print(f"New Window Configured: {new_window}")
-        print("=========================================\n")
+        _log.debug(f"New Window Configured: {new_window}")
 
         self.report({"INFO"}, f"Opened window: {preset_name}")
         return {"FINISHED"}
@@ -292,9 +293,9 @@ def update_dynamic_operators():
             bpy.utils.register_class(dynamic_cls)
             dynamic_classes.append(dynamic_cls)
         except (RuntimeError, ValueError) as e:
-            print(f"[PTBL] Failed to register dynamic operator {bl_idname}: {e}")
+            _log.error(f"Failed to register dynamic operator {bl_idname}: {e}")
 
-    print(f"[PTBL] Dynamic operators registered: {len(dynamic_classes)}")
+    _log.info(f"Dynamic operators registered: {len(dynamic_classes)}")
     return None
 
 

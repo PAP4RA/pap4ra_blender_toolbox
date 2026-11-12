@@ -1,17 +1,17 @@
 # src/ipc.py
 
 import json
+import logging
 import subprocess
 import threading
 import uuid
 from pathlib import Path
 
-from . import state
+_log = logging.getLogger(__name__)
 
 
 def _debug_print(text: str) -> None:
-    if state.ipc_console_log_flag:
-        print(text)
+    _log.debug(text)
 
 
 class IPCManager:
@@ -28,7 +28,7 @@ class IPCManager:
     def start_process(self):
         exe_path = Path(__file__).parent / "bin" / "ptbd.exe"
         if not exe_path.exists():
-            print(f"Python Debug: binary not found at {exe_path}")
+            _log.error(f"binary not found at {exe_path}")
             return
 
         try:
@@ -55,7 +55,7 @@ class IPCManager:
             self.stderr_thread.start()
 
         except OSError as e:
-            print(f"Python Debug: failed to start process: {e}")
+            _log.error(f"failed to start process: {e}")
 
     def _listen_stdout(self):
         while self.is_running and self.process and self.process.stdout:
@@ -92,7 +92,7 @@ class IPCManager:
                 self.process.stdin.flush()
                 _debug_print(f"Python Debug: sent message -> {message}")
             except (BrokenPipeError, OSError) as e:
-                print(f"Python Debug: failed to send message: {e}")
+                _log.error(f"failed to send message: {e}")
 
     # 同期待機リクエスト（レスポンス完了までブロック）
     def send_request_sync(
@@ -173,19 +173,17 @@ def unregister():
 def send_request_sync(
     action: str, params: dict | None = None, timeout: float = 3.0
 ) -> dict:
-    # global _ipc_manager
     if _ipc_manager:
         return _ipc_manager.send_request_sync(action, params, timeout=timeout)
-    print("Python Debug: IPCManager is not registered")
+    _log.error("IPCManager is not registered")
     return {"status": "err", "error": "IPCManager is not registered"}
 
 
 # 非同期用外部関数
 def send_request_async(action: str, params: dict | None = None) -> str:
-    # global _ipc_manager
     if _ipc_manager:
         return _ipc_manager.send_request_async(action, params)
-    print("Python Debug: IPCManager is not registered")
+    _log.error("IPCManager is not registered")
     return ""
 
 

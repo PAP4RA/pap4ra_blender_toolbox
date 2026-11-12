@@ -1,5 +1,6 @@
 # src/preferences/window_launcher_prefs.py
 
+import logging
 import uuid
 
 import bpy
@@ -8,6 +9,8 @@ from bpy.types import Operator, PropertyGroup, UIList
 
 assert __package__ is not None
 _PACKAGE_NAME = __package__.rsplit(".", 1)[0]
+
+_log = logging.getLogger(__name__)
 
 
 # -------------------------------------------------------------------
@@ -19,8 +22,8 @@ def trigger_operator_update(self, context):
         from ..operators.window_launcher import update_dynamic_operators
 
         update_dynamic_operators()
-    except Exception as e:  # noqa: BLE001
-        print(f"[PTBL] Failed to update dynamic operators: {e}")
+    except Exception:  # noqa: BLE001
+        _log.exception("Failed to update dynamic operators")
 
 
 # -------------------------------------------------------------------

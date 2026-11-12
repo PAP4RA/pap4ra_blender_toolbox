@@ -7,7 +7,9 @@ for name, module in list(sys.modules.items()):
     if name.startswith(__name__ + "."):
         importlib.reload(module)
 
-from . import ipc, operators, preferences
+from . import ipc, logger, operators, preferences
+
+logger.setup()
 
 modules = (ipc, operators, preferences)
 
