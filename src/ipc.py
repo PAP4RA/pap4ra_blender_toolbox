@@ -6,11 +6,11 @@ import threading
 import uuid
 from pathlib import Path
 
-from .preferences import console_flags
+from . import state
 
 
 def _debug_print(text: str) -> None:
-    if console_flags.ipc_console_log:
+    if state.ipc_console_log_flag:
         print(text)
 
 

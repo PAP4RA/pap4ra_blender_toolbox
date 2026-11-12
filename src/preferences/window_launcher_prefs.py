@@ -268,7 +268,26 @@ class PTBL_OT_RemoveWindowLauncherPreset(Operator):
 # UI描画ロジック
 # -------------------------------------------------------------------
 def draw_window_launcher_ui(prefs, layout):
-    row = layout.row()
+    # プリセットが1件も無い場合は自動で作る
+    if len(prefs.window_launcher_presets) == 0:
+        item = prefs.window_launcher_presets.add()
+        item.preset_id = str(uuid.uuid4())
+
+    box = layout.box()
+    row_header = box.row()
+    icon = "TRIA_DOWN" if prefs.show_window_launcher else "TRIA_RIGHT"
+    row_header.prop(
+        prefs,
+        "show_window_launcher",
+        text="ウィンドウ指定起動機能設定",
+        icon=icon,
+        emboss=False,
+    )
+
+    if not prefs.show_window_launcher:
+        return
+
+    row = box.row()
     row.template_list(
         "PTBL_UL_WindowLauncherPresetList",
         "",
@@ -290,7 +309,7 @@ def draw_window_launcher_ui(prefs, layout):
             prefs.window_launcher_preset_index
         ]
 
-        detail_box = layout.box()
+        detail_box = box.box()
         detail_box.label(
             text=f"Preset Details (ID: {active_preset.preset_id})",
             icon="PRESET",
@@ -320,3 +339,13 @@ classes = (
     PTBL_OT_AddWindowLauncherPreset,
     PTBL_OT_RemoveWindowLauncherPreset,
 )
+
+
+def register():
+    for cls in classes:
+        bpy.utils.register_class(cls)
+
+
+def unregister():
+    for cls in reversed(classes):
+        bpy.utils.unregister_class(cls)
